@@ -1,4 +1,4 @@
-import { isCurrentMonth } from './dateUtils';
+import { isWithinTwoMonths } from './dateUtils';
 import { getCacheData, setCacheData } from './cacheUtils';
 
 export interface PullRequestData {
@@ -16,7 +16,7 @@ export interface PullRequestData {
 function processPRData(prData: (PullRequestData | null)[]): PullRequestData[] {
   const filtered = prData.filter((pr): pr is PullRequestData => {
     if (!pr) return false;
-    return isCurrentMonth(pr.date);
+    return isWithinTwoMonths(pr.date);
   });
 
   // Deduplicate by issueId (first occurrence wins)
@@ -111,47 +111,55 @@ export async function fetchGitHubStats(repo: string, author: string): Promise<Pu
 }
 
 /**
- * Fetches GitHub pull requests HTML page and extracts issue div IDs
+ * Fetches GitHub pull requests HTML page and extracts issue div IDs,
+ * paginating until no more PRs within the 2-month window are found.
  * @param repo - Repository name (e.g., "employment-hero") - will be prefixed with "Thinkei/"
  * @param author - GitHub username of the PR author
- * @param page - Page number for pagination (default: 1)
  * @returns Array of div IDs that start with "issue_"
  */
-export async function fetchGitHubPullRequests(repo: string, author: string, page: number = 1): Promise<string[]> {
-  try {
-    const url = `https://github.com/Thinkei/${repo}/pulls?q=is%3Apr+author%3A${author}+is%3Amerged&page=${page}`;
-    
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+export async function fetchGitHubPullRequests(repo: string, author: string): Promise<string[]> {
+  const allIds: string[] = [];
+  let page = 1;
+
+  while (true) {
+    try {
+      const url = `https://github.com/Thinkei/${repo}/pulls?q=is%3Apr+author%3A${author}+is%3Amerged&page=${page}`;
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const html = await response.text();
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+
+      const divs = doc.querySelectorAll('div[id^="issue_"]');
+
+      const ids = Array.from(divs)
+        .filter(div => {
+          const relativeTime = div.querySelector('relative-time');
+          if (!relativeTime) return false;
+          const date = relativeTime.getAttribute('datetime') || relativeTime.textContent?.trim() || '';
+          return isWithinTwoMonths(date);
+        })
+        .map(div => div.id);
+
+      if (ids.length === 0) {
+        // No more PRs within the 2-month window on this page — stop paginating
+        break;
+      }
+
+      allIds.push(...ids);
+      page++;
+    } catch (error) {
+      console.error('Error fetching GitHub pull requests:', error);
+      break;
     }
-    
-    const html = await response.text();
-    
-    // Parse HTML using DOMParser
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-    
-    // Find all divs with id starting with "issue_"
-    const divs = doc.querySelectorAll('div[id^="issue_"]');
-    
-    // Filter divs by checking relative-time tag and current month
-    const ids = Array.from(divs)
-      .filter(div => {
-        const relativeTime = div.querySelector('relative-time');
-        if (!relativeTime) return false;
-        
-        const date = relativeTime.getAttribute('datetime') || relativeTime.textContent?.trim() || '';
-        
-        return isCurrentMonth(date);
-      })
-      .map(div => div.id);
-    return ids;
-  } catch (error) {
-    console.error('Error fetching GitHub pull requests:', error);
-    return [];
   }
+
+  return allIds;
 }
 
 /**
@@ -227,8 +235,8 @@ export async function fetchPullRequest(repo: string, issueId: string): Promise<P
     const relativeTimes = doc.querySelectorAll('relative-time');
     const date = relativeTimes.length > 0 ? relativeTimes[0].textContent?.trim() || '' : '';
     
-    // Check if date is in current month
-    if (!isCurrentMonth(date)) {
+    // Check if date is within 2 months
+    if (!isWithinTwoMonths(date)) {
       const prData: PullRequestData = {
         repo,
         issueId,
@@ -238,7 +246,7 @@ export async function fetchPullRequest(repo: string, issueId: string): Promise<P
       return prData;
     }
     
-    // Fetch diffstat for PRs in current month
+    // Fetch diffstat for PRs in the 2-month window
     const totalLocs = await fetchDiffstat(repo, issueId);
     
     // Create and return PullRequestData

@@ -33,3 +33,29 @@ export function isCurrentMonth(dateString: string): boolean {
          date.getMonth() === currentDate.getMonth() && 
          date.getFullYear() === currentDate.getFullYear();
 }
+
+/**
+ * Checks if a date string is within the last 2 calendar months (current + previous month)
+ * @param dateString - Date string to check
+ * @returns true if date is in the current or previous calendar month, false otherwise
+ */
+export function isWithinTwoMonths(dateString: string): boolean {
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return false;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+
+  // Previous month (handles January → December of previous year)
+  const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+  const prevMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+
+  const dateYear = date.getFullYear();
+  const dateMonth = date.getMonth();
+
+  return (
+    (dateYear === currentYear && dateMonth === currentMonth) ||
+    (dateYear === prevMonthYear && dateMonth === prevMonth)
+  );
+}

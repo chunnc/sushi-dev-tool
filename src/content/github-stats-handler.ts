@@ -1,6 +1,6 @@
 import './github-stats-handler.css';
 import { fetchGitHubStats, fetchGitHubStatsMultiRepo } from '../utils/githubStats';
-import { isCurrentWeek } from '../utils/dateUtils';
+import { isCurrentWeek, isCurrentMonth } from '../utils/dateUtils';
 import { REPOSITORIES } from '../constants/repositories';
 
 // Check if the GitHub stats viewer feature is enabled
@@ -125,8 +125,9 @@ async function addStatsViewer(author: string, retries = 10, delay = 500): Promis
     
     if (currentFilter === 'weekly') {
       filteredData = prData.filter(pr => isCurrentWeek(pr.date));
+    } else if (currentFilter === 'monthly') {
+      filteredData = prData.filter(pr => isCurrentMonth(pr.date));
     }
-    // For monthly, all prData is already filtered to current month by fetchGitHubStats
     
     // Calculate totals from filtered data
     const totalPRs = filteredData.length;
