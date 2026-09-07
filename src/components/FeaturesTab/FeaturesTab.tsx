@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import FeatureItem from './FeatureItem';
+import FormatTextInput from './FormatTextInput';
 import { FEATURES } from '../../constants/features';
 import './FeaturesTab.css';
 
@@ -56,6 +57,7 @@ const FeaturesTab: React.FC = () => {
           />
         ))}
       </div>
+      <FormatTextInput />
     </div>
   );
 };
