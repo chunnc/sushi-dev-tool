@@ -16,9 +16,12 @@ sushi-dev-tool/
 │   ├── components/          # React popup UI components
 │   │   ├── FeaturesTab/     # Feature toggle list
 │   │   └── SettingsTab/     # Settings inputs (e.g. API key)
-│   ├── content/             # Chrome content scripts (injected into GitHub pages)
+│   ├── background/          # Service worker (Rename tab context menu + title storage)
+│   │   └── index.ts
+│   ├── content/             # Chrome content scripts
 │   │   ├── github-comment-handler.ts
-│   │   └── github-stats-handler.ts
+│   │   ├── github-stats-handler.ts
+│   │   └── tab-rename.ts    # Applies custom tab titles (all pages)
 │   ├── constants/           # Static data (feature definitions, repository list)
 │   ├── utils/               # Shared utilities (GitHub API, caching, date helpers)
 │   ├── App.tsx              # Root popup component
@@ -29,14 +32,14 @@ sushi-dev-tool/
 └── vite.config.ts           # Build configuration
 ```
 
-
-
 1. Install dependencies:
+
 ```bash
 npm install
 ```
 
 2. Build the extension:
+
 ```bash
 npm run build
 ```
@@ -67,17 +70,35 @@ Adds an AI-powered fix button to every GitHub comment box (pull requests, issues
 Injects a **Developer Metrics** panel on any GitHub user profile page, displayed below the contribution graph.
 
 **Metrics shown:**
+
 - **Merged PRs** — number of pull requests merged in the selected period
 - **Lines of Code** — total lines added + deleted across all merged PRs
 
 **Filters:**
+
 - Toggle between **Weekly** (current week) and **Monthly** (current month) views
 
 **Repository selector:**
+
 - Choose **All Repositories** or pick specific repos from the dropdown
 - Predefined repositories are included by default
 - **Add custom repos** — type any repository name in the input field at the top of the dropdown and press Enter or click `+` to add it; custom repos are saved across browser sessions
 - Remove custom repos at any time with the `×` button next to each entry
+
+### Rename Tab
+
+Give any Chrome tab a custom title.
+
+- Right-click anywhere in the page and choose **Sushi: Rename tab**, then type a new name
+- The name is kept when you reload the page or navigate within it
+- Leave the name empty to restore the original title
+- The name is forgotten when you close the tab (reopening the page starts with its normal title)
+
+**Limitations:**
+
+- Chrome does not let extensions add items to the tab strip's own right-click menu, so use the page content menu
+- Does not work on `chrome://` pages, the Chrome Web Store or the built-in PDF viewer
+- Not controlled by the Features toggles; it is always active once the extension is installed
 
 ## Settings
 
